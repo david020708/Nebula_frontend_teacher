@@ -1,0 +1,180 @@
+{
+  "name": "nebula-star-system",
+  "version": "1.2.3",
+  "description": "Nebula - Intelligent Classroom Monitoring System v1.2.3 (Knowledge Point Description API Rate Limiting Fix)",
+  "main": "main.js",
+  "homepage": "https://github.com/your-org/nebula-star-system",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "server": "node server.js",
+    "install-deps": "npm install",
+    "setup": "npm install && echo 'Setup complete! Run: npm start'",
+    "build": "electron-builder",
+    "build:mac": "electron-builder --mac",
+    "dist": "electron-builder --publish=never",
+    "dist:mac": "electron-builder --mac --publish=never",
+    "dist:mac:x64": "electron-builder --mac --x64 --publish=never",
+    "dist:mac:arm64": "electron-builder --mac --arm64 --publish=never",
+    "dist:mac:universal": "electron-builder --mac --universal --publish=never",
+    "pack": "electron-builder --dir",
+    "postinstall": "electron-builder install-app-deps",
+    "check-deps": "npm ls",
+    "bundle-python": "bash ./create_standalone_bundle.sh",
+    "prebuild": "npm run bundle-python"
+  },
+  "keywords": [
+    "education",
+    "monitoring",
+    "attention",
+    "emotion",
+    "desktop",
+    "electron",
+    "classroom"
+  ],
+  "author": {
+    "name": "Nebula Team",
+    "email": "contact@nebula-system.com"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.10.1",
+    "axios": "^1.13.2",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "cos-nodejs-sdk-v5": "^2.15.4",
+    "dotenv": "^17.2.1",
+    "electron-updater": "^6.1.7",
+    "express": "^4.18.2",
+    "express-rate-limit": "^8.0.1",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.9.1",
+    "electron-notarize": "^1.2.2",
+    "nodemon": "^3.0.1"
+  },
+  "build": {
+    "appId": "com.nebula.star-system",
+    "productName": "Nebula Star-System",
+    "copyright": "Copyright © 2024 Nebula Team",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/python-dist/nebula_python_bundled",
+      "**/python-dist/nebula_python_macos13_compatible",
+      "**/python-dist/nebula_python_pure_audio",
+      "**/python-dist/emotion_model.h5",
+      "**/python-dist/ffmpeg/**",
+      "app/**/*.html",
+      "app/**/*.js",
+      "app/**/*.css"
+    ],
+    "files": [
+      "main.js",
+      "app/**",
+      "package.json",
+      "!dist",
+      "!.git",
+      "!venv",
+      "!__pycache__",
+      "!*.pyc",
+      "!.env",
+      "!audio_recordings",
+      "!emotion_data",
+      "!transcripts",
+      "!old_shell_system_backup/**",
+      "!python-dist/build/**",
+      "!python-dist/dist/**",
+      "!python-dist/*.spec",
+      "!python-dist/*.py",
+      "!python-dist/Frameworks/**",
+      "!python-dist/*.sh",
+      "!node_modules/.cache",
+      "!*.log",
+      "!*.backup*",
+      "!dmg-temp",
+      "python-dist/nebula_python_bundled",
+      "python-dist/nebula_python_macos13_compatible",
+      "python-dist/nebula_python_pure_audio",
+      "python-dist/emotion_model.h5",
+      "python-dist/ffmpeg/**"
+    ],
+    "extraResources": [
+      {
+        "from": "python-dist/dist/nebula_python_pure_audio",
+        "to": "python-dist/nebula_python_pure_audio"
+      },
+      {
+        "from": "python-dist/nebula_python_bundled",
+        "to": "python-dist/nebula_python_bundled"
+      },
+      {
+        "from": "python-dist/nebula_python_macos13_compatible",
+        "to": "python-dist/nebula_python_macos13_compatible"
+      },
+      {
+        "from": "python-dist/emotion_model.h5",
+        "to": "python-dist/emotion_model.h5"
+      },
+      {
+        "from": "python-dist/ffmpeg",
+        "to": "python-dist/ffmpeg",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": {
+        "target": "dmg",
+        "arch": [
+          "arm64",
+          "x64"
+        ]
+      },
+      "icon": "icon.icns",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "gatekeeperAssess": false,
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Nebula needs camera access to monitor attention and emotions during class sessions.",
+        "NSMicrophoneUsageDescription": "Nebula needs microphone access to record audio for transcription and analysis.",
+        "NSScreenCaptureDescription": "Nebula needs screen recording permission to capture system audio.",
+        "LSUIElement": false,
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": "1.2.3",
+        "CFBundleVersion": "1.2.3"
+      },
+      "identity": null,
+      "type": "distribution"
+    },
+    "dmg": {
+      "icon": "icon.icns",
+      "background": null,
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "format": "UDZO"
+    }
+  }
+}

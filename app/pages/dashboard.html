@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula - 控制面板</title>
+    <link rel="stylesheet" href="../styles/dashboard.css">
+    <script defer src="../scripts/dashboard.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header with branding and logout -->
+        <header class="header">
+            <h1 class="app-title">Nebula</h1>
+            <button class="logout-btn" id="logoutBtn">退出登录</button>
+        </header>
+
+        <!-- Main dashboard content -->
+        <div class="dashboard-content" id="dashboardContent">
+            <div class="control-panel">
+                <h2 class="panel-title">开始上课</h2>
+                
+                <!-- Recording Mode Selection -->
+                <div class="recording-mode-section">
+                    <div class="mode-toggle">
+                        <button class="mode-btn" id="normalModeBtn" data-mode="normal">
+                            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M9 3V9M9 15C12.3137 15 15 12.3137 15 9C15 5.68629 12.3137 3 9 3C5.68629 3 3 5.68629 3 9C3 12.3137 5.68629 15 9 15Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>普通模式</span>
+                        </button>
+                        <button class="mode-btn active" id="timerModeBtn" data-mode="timer">
+                            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M9 5V9L11.5 11.5M15 9C15 12.3137 12.3137 15 9 15C5.68629 15 3 12.3137 3 9C3 5.68629 5.68629 3 9 3C12.3137 3 15 5.68629 15 9Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>定时模式</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Timer Duration Selection (shown when timer mode is active) -->
+                    <div class="timer-duration-section" id="timerDurationSection">
+                        <div class="duration-select-wrapper">
+                            <label class="duration-label">录制时长：</label>
+                            <div class="duration-select-container">
+                                <select id="durationSelect" class="duration-select">
+                                    <option value="5">5分钟</option>
+                                    <option value="10">10分钟</option>
+                                    <option value="15" selected>15分钟</option>
+                                    <option value="30">30分钟</option>
+                                    <option value="45">45分钟</option>
+                                    <option value="60">60分钟</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                                <input 
+                                    type="number" 
+                                    id="customDurationInput" 
+                                    placeholder="分钟"
+                                    min="1"
+                                    max="120"
+                                    class="custom-duration-input"
+                                    style="display: none;"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Timer Countdown Display (shown during recording) -->
+                    <div class="timer-countdown" id="timerCountdown" style="display: none;">
+                        <div class="countdown-icon">⏱️</div>
+                        <div class="countdown-text">
+                            <span class="countdown-label">剩余：</span>
+                            <span class="countdown-time" id="countdownTime">00:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student ID Input -->
+                <div class="student-id-section">
+                    <div class="input-validation" id="studentIdValidation"></div>
+                    <div class="input-group">
+                        <div class="input-group-with-dropdown">
+                            <input 
+                                type="text" 
+                                id="studentId" 
+                                name="studentId" 
+                                placeholder="请输入学生ID（必填）"
+                                required
+                                maxlength="1000"
+                            >
+                            <button class="dropdown-btn" id="studentDropdownBtn" type="button" title="选择历史学生ID">
+                                <svg class="dropdown-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="dropdown-menu" id="studentDropdownMenu">
+                            <div class="dropdown-header">
+                                <span class="dropdown-title">历史学生ID</span>
+                                <div class="dropdown-actions">
+                                    <button class="add-history-btn" id="addHistoryBtn" type="button" title="手动添加学生">
+                                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M8 3.5V12.5M12.5 8H3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                        <span>添加</span>
+                                    </button>
+                                    <button class="clear-history-btn" id="clearHistoryBtn" type="button" title="清空历史记录">
+                                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M12 4L4 12M4 4L12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="dropdown-list" id="studentDropdownList">
+                                <div class="dropdown-empty">
+                                    <svg class="empty-icon" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <circle cx="24" cy="24" r="20" stroke="currentColor" stroke-width="2" stroke-opacity="0.2"/>
+                                        <path d="M24 16V24M24 32H24.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.3"/>
+                                    </svg>
+                                    <span>暂无历史记录</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Control Buttons -->
+                <div class="control-buttons">
+                    <!-- Start/Stop Recording Button -->
+                    <div class="record-button-container">
+                        <button class="record-btn" id="recordBtn" title="开始/停止录制">
+                            <div class="record-indicator" id="recordIndicator"></div>
+                        </button>
+                        <span class="record-label" id="recordLabel">点击开始</span>
+                    </div>
+                    
+                    <!-- Start Class Button -->
+                    <button class="start-class-btn" id="startClassBtn">
+                        <span class="btn-text">准备开始</span>
+                        <div class="btn-loader" style="display: none;"></div>
+                    </button>
+                </div>
+
+                <!-- Status Display -->
+                <div class="status-display" id="statusDisplay">
+                    <div class="status-item">
+                        <span class="status-label">状态:</span>
+                        <span class="status-value" id="statusValue">待机中</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">模式:</span>
+                        <span class="status-value" id="modeValue">线下模式</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">用户:</span>
+                        <span class="status-value" id="userValue">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Welcome message overlay (shows on page load) -->
+        <div class="welcome-overlay" id="welcomeOverlay">
+            <div class="welcome-content">
+                <h2>欢迎使用 Nebula</h2>
+                <p>智能课堂监测系统</p>
+                <div class="welcome-loader"></div>
+            </div>
+        </div>
+
+        <!-- Processing overlay (shows during analysis) -->
+        <div class="processing-overlay" id="processingOverlay" style="display: none;">
+            <div class="processing-content">
+                <div class="processing-icon">
+                    <div class="spinner"></div>
+                </div>
+                <h2 id="processingTitle">正在上传音频...</h2>
+                <p id="processingMessage">请保持设备开启，不要关闭笔记本电脑</p>
+                <div class="processing-steps">
+                    <div class="step" id="step-transcription" style="display: none;">
+                        <div class="step-icon">⏳</div>
+                        <span class="step-text">音频转录中...</span>
+                    </div>
+                    <div class="step" id="step-analysis" style="display: none;">
+                        <div class="step-icon">⏳</div>
+                        <span class="step-text">分析知识点...</span>
+                    </div>
+                    <div class="step" id="step-upload">
+                        <div class="step-icon">⏳</div>
+                        <span class="step-text">正在上传音频到云端...</span>
+                    </div>
+                </div>
+                <div class="processing-warning">
+                    <span class="warning-icon">⚠️</span>
+                    <span>上传过程可能需要几秒钟，请耐心等待</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
