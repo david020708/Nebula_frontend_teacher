@@ -17,6 +17,10 @@
     "dist:mac:x64": "electron-builder --mac --x64 --publish=never",
     "dist:mac:arm64": "electron-builder --mac --arm64 --publish=never",
     "dist:mac:universal": "electron-builder --mac --universal --publish=never",
+    "dist:win": "electron-builder --win --publish=never",
+    "dist:win:x64": "electron-builder --win --x64 --publish=never",
+    "dist:all": "./build-all-platforms.sh",
+    "dist:all:simple": "electron-builder --mac --win --publish=never",
     "pack": "electron-builder --dir",
     "postinstall": "electron-builder install-app-deps",
     "check-deps": "npm ls",
@@ -65,9 +69,9 @@
     },
     "asar": true,
     "asarUnpack": [
-      "**/python-dist/nebula_python_bundled",
-      "**/python-dist/nebula_python_macos13_compatible",
-      "**/python-dist/nebula_python_pure_audio",
+      "**/python-dist/nebula_python_bundled*",
+      "**/python-dist/nebula_python_macos13_compatible*",
+      "**/python-dist/nebula_python_pure_audio*",
       "**/python-dist/emotion_model.h5",
       "**/python-dist/ffmpeg/**",
       "app/**/*.html",
@@ -76,6 +80,8 @@
     ],
     "files": [
       "main.js",
+      "main.mac.js",
+      "main.win.js",
       "app/**",
       "package.json",
       "!dist",
@@ -98,34 +104,22 @@
       "!*.log",
       "!*.backup*",
       "!dmg-temp",
-      "python-dist/nebula_python_bundled",
-      "python-dist/nebula_python_macos13_compatible",
-      "python-dist/nebula_python_pure_audio",
+      "python-dist/nebula_python_bundled*",
+      "python-dist/nebula_python_macos13_compatible*",
+      "python-dist/nebula_python_pure_audio*",
       "python-dist/emotion_model.h5",
       "python-dist/ffmpeg/**"
     ],
     "extraResources": [
       {
-        "from": "python-dist/dist/nebula_python_pure_audio",
-        "to": "python-dist/nebula_python_pure_audio"
-      },
-      {
-        "from": "python-dist/nebula_python_bundled",
-        "to": "python-dist/nebula_python_bundled"
-      },
-      {
-        "from": "python-dist/nebula_python_macos13_compatible",
-        "to": "python-dist/nebula_python_macos13_compatible"
-      },
-      {
-        "from": "python-dist/emotion_model.h5",
-        "to": "python-dist/emotion_model.h5"
-      },
-      {
-        "from": "python-dist/ffmpeg",
-        "to": "python-dist/ffmpeg",
+        "from": "python-dist",
+        "to": "python-dist",
         "filter": [
-          "**/*"
+          "nebula_python_bundled*",
+          "nebula_python_macos13_compatible*",
+          "nebula_python_pure_audio*",
+          "emotion_model.h5",
+          "ffmpeg/**"
         ]
       }
     ],
@@ -175,6 +169,27 @@
         "height": 380
       },
       "format": "UDZO"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nebula Star-System",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
     }
   }
 }

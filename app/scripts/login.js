@@ -18,8 +18,17 @@ class LoginManager {
     async handleLogin(event) {
         event.preventDefault();
         
+        console.log('🔐 ========== LOGIN START ==========');
+        console.log('🔐 Login form submitted');
+        console.log('   Timestamp:', new Date().toISOString());
+        
         const username = this.usernameInput.value.trim();
         const password = this.passwordInput.value.trim();
+        
+        console.log('   Username:', username);
+        console.log('   Password length:', password.length);
+        console.log('   window.electronAPI exists:', !!window.electronAPI);
+        console.log('   window.electronAPI.setCOSCredentials exists:', !!(window.electronAPI && window.electronAPI.setCOSCredentials));
         
         // Basic validation
         if (!username || !password) {
@@ -30,8 +39,18 @@ class LoginManager {
         this.setLoading(true);
         
         try {
+            
+            console.log('📡 Calling authenticateUser...');
+            
             // Authenticate user against database
             const authResult = await this.authenticateUser(username, password);
+            
+            
+            console.log('📡 authenticateUser returned:', {
+                success: authResult.success,
+                hasCosCredentials: !!authResult.cosCredentials,
+                hasTeacher: !!authResult.teacher
+            });
             
             if (authResult.success) {
                 this.showSuccess('登陆成功！正在跳转...');
@@ -40,7 +59,52 @@ class LoginManager {
                 const token = authResult && authResult.teacher ? authResult.teacher.sessionToken : null;
                 this.storeUserSession(username, token);
                 
+                // Save COS credentials if provided by API
+                console.log('🔍 Checking for COS credentials in login response...');
+                console.log('   authResult.cosCredentials:', authResult.cosCredentials);
+                console.log('   window.electronAPI exists:', !!window.electronAPI);
+                console.log('   window.electronAPI.setCOSCredentials exists:', !!(window.electronAPI && window.electronAPI.setCOSCredentials));
+                
+                if (authResult.cosCredentials && window.electronAPI && window.electronAPI.setCOSCredentials) {
+                    try {
+                        console.log('💾 Saving COS credentials from API response...');
+                        console.log('   secretId length:', authResult.cosCredentials.secretId ? authResult.cosCredentials.secretId.length : 0);
+                        console.log('   secretKey length:', authResult.cosCredentials.secretKey ? authResult.cosCredentials.secretKey.length : 0);
+                        
+                        // Use IPC to save credentials in main process
+                        const saveResult = await window.electronAPI.setCOSCredentials(
+                            authResult.cosCredentials.secretId,
+                            authResult.cosCredentials.secretKey
+                        );
+                        
+                        console.log('   Save result:', saveResult);
+                        
+                        if (saveResult && saveResult.success) {
+                            console.log('✅ COS credentials saved successfully');
+                        } else {
+                            console.warn('⚠️  Failed to save COS credentials:', saveResult?.error || 'Unknown error');
+                        }
+                    } catch (error) {
+                        console.error('❌ Error saving COS credentials:', error);
+                        console.error('   Error message:', error.message);
+                        console.error('   Error stack:', error.stack);
+                        // Don't block login flow if credential save fails
+                    }
+                } else {
+                    if (!authResult.cosCredentials) {
+                        console.warn('⚠️  No COS credentials found in login response');
+                        console.warn('   This is normal if API does not return credentials');
+                    }
+                    if (!window.electronAPI) {
+                        console.warn('⚠️  window.electronAPI not available');
+                    }
+                    if (window.electronAPI && !window.electronAPI.setCOSCredentials) {
+                        console.warn('⚠️  window.electronAPI.setCOSCredentials not available');
+                    }
+                }
+                
                 // Redirect to main application after short delay
+                console.log('🔐 ========== LOGIN SUCCESS, REDIRECTING ==========');
                 setTimeout(() => {
                     this.redirectToMainApp();
                 }, 1500);
@@ -84,8 +148,77 @@ class LoginManager {
                 password: password
             });
             
+            
+            
+            console.log('📡 ========== API RESPONSE RECEIVED ==========');
+            console.log('📡 API response received');
+            console.log('   Response type:', typeof response);
+            console.log('   Response is null/undefined:', response === null || response === undefined);
+            if (response) {
+                console.log('   Response keys:', Object.keys(response));
+                console.log('   Response success:', response.success);
+                console.log('   Response has teacher:', !!response.teacher);
+                console.log('   Response has env_content:', !!response.env_content);
+                console.log('   Response has TENCENT_SECRET_ID:', !!response.TENCENT_SECRET_ID);
+                console.log('   Response has TENCENT_SECRET_KEY:', !!response.TENCENT_SECRET_KEY);
+                try {
+                    const responseStr = JSON.stringify(response, null, 2);
+                    console.log('   Full response (first 2000 chars):', responseStr.substring(0, 2000));
+                    if (responseStr.length > 2000) {
+                        console.log('   ... (truncated, total length:', responseStr.length, 'chars)');
+                    }
+                } catch (e) {
+                    console.error('   Failed to stringify response:', e);
+                }
+            } else {
+                console.error('   ❌ Response is null or undefined!');
+            }
+            
             // Check if authentication was successful
             if (response && response.success) {
+                console.log('🔍 Login successful, checking for COS credentials in response...');
+                console.log('   Response keys:', Object.keys(response));
+                console.log('   response.env_content exists:', !!response.env_content);
+                console.log('   response.TENCENT_SECRET_ID exists:', !!response.TENCENT_SECRET_ID);
+                console.log('   response.TENCENT_SECRET_KEY exists:', !!response.TENCENT_SECRET_KEY);
+                
+                // Extract COS credentials from response if available
+                // API may return credentials in env_content or directly in response
+                let cosCredentials = null;
+                if (response.env_content) {
+                    try {
+                        console.log('   Found env_content, parsing...');
+                        // env_content might be a string that needs parsing
+                        const envData = typeof response.env_content === 'string' 
+                            ? JSON.parse(response.env_content) 
+                            : response.env_content;
+                        console.log('   Parsed env_content keys:', Object.keys(envData));
+                        if (envData.TENCENT_SECRET_ID && envData.TENCENT_SECRET_KEY) {
+                            cosCredentials = {
+                                secretId: envData.TENCENT_SECRET_ID,
+                                secretKey: envData.TENCENT_SECRET_KEY
+                            };
+                            console.log('✅ Found COS credentials in env_content');
+                        } else {
+                            console.log('⚠️  env_content does not contain TENCENT_SECRET_ID or TENCENT_SECRET_KEY');
+                        }
+                    } catch (e) {
+                        console.warn('❌ Failed to parse env_content:', e);
+                    }
+                }
+                // Also check direct response fields
+                if (!cosCredentials && response.TENCENT_SECRET_ID && response.TENCENT_SECRET_KEY) {
+                    cosCredentials = {
+                        secretId: response.TENCENT_SECRET_ID,
+                        secretKey: response.TENCENT_SECRET_KEY
+                    };
+                    console.log('✅ Found COS credentials in direct response fields');
+                }
+                
+                if (!cosCredentials) {
+                    console.log('⚠️  No COS credentials found in login response');
+                }
+                
                 return {
                     success: true,
                     message: response.message || '登录成功',
@@ -93,7 +226,8 @@ class LoginManager {
                         username: username,
                         name: username,
                         sessionToken: response.teacher?.sessionToken || 'token-' + Date.now()
-                    }
+                    },
+                    cosCredentials: cosCredentials // Include COS credentials if available
                 };
             } else {
                 return {
@@ -244,6 +378,11 @@ function clearExistingSession() {
 }
 
 // Initialize the application
+
+console.log('🚀 Login script loaded');
+console.log('   DOM ready:', document.readyState);
+console.log('   window.electronAPI exists:', typeof window !== 'undefined' && !!window.electronAPI);
+
 document.addEventListener('DOMContentLoaded', () => {
     clearExistingSession();
     new LoginManager();

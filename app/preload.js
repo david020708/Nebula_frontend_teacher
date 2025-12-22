@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAudioRecordingState: () => ipcRenderer.invoke('get-recording-state'),
   // Screen sleep prevention methods
   preventScreenSleep: () => ipcRenderer.invoke('prevent-screen-sleep'),
-  allowScreenSleep: () => ipcRenderer.invoke('allow-screen-sleep')
+  allowScreenSleep: () => ipcRenderer.invoke('allow-screen-sleep'),
+  // COS credentials management
+  setCOSCredentials: (secretId, secretKey) => ipcRenderer.invoke('set-cos-credentials', secretId, secretKey),
+  getCOSCredentials: () => ipcRenderer.invoke('get-cos-credentials')
+  ,
+  // Bucket preference (EU / China) - allow renderer to read and change storage bucket
+  getBucketPreference: () => ipcRenderer.invoke('get-bucket-preference'),
+  setBucketPreference: (useEurope) => ipcRenderer.invoke('set-bucket-preference', useEurope)
 });
 

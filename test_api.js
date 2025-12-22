@@ -8,7 +8,7 @@
 const axios = require('axios');
 
 // API配置
-const BASE_URL = 'https://jsbgwdooqbgq.sealosbja.site';
+const BASE_URL = 'http://localhost:3001';
 // 尝试两个可能的路径
 const API_ENDPOINTS = [
     '/api/student',           // 标准路径

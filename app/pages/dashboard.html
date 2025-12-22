@@ -64,6 +64,23 @@
                         </div>
                     </div>
                     
+                    <!-- Location selection (matches recording duration module style) -->
+                    <div class="duration-select-wrapper" style="margin-top:10px;">
+                        <label class="duration-label" id="locationLabel">您的位置</label>
+                        <div class="duration-select-container">
+                            <select id="locationSelect" class="duration-select" aria-label="位置选择">
+                                <option value="cn">中国</option>
+                                <option value="eu">欧洲</option>
+                                <option value="na">北美</option>
+                            </select>
+                        </div>
+                        <button class="help-plain" id="locationHelp" aria-label="为什么选择位置？" title="选择离你位置更近的区域可以加快上传速度" style="margin-left:8px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm.88 15h-1.76v-1.8h1.76V17zM13.5 11.75c-.17.2-.5.39-.9.49-.4.1-.6.16-.6.51v.25h-1.5v-.4c0-.85.54-1.26 1.12-1.46.58-.2.98-.41 1.18-.72.2-.31.08-.66-.26-.91-.34-.25-.86-.27-1.2-.04-.34.23-.5.66-.45 1.02H9.5c-.05-.81.3-1.62 1-2.15 1.02-.77 2.5-.6 3.24.36.74.96.51 2.5-.24 3.35z" fill="currentColor"/>
+                            </svg>
+                        </button>
+                    </div>
+
                     <!-- Timer Countdown Display (shown during recording) -->
                     <div class="timer-countdown" id="timerCountdown" style="display: none;">
                         <div class="countdown-icon">⏱️</div>
@@ -156,6 +173,7 @@
                         <span class="status-value" id="userValue">-</span>
                     </div>
                 </div>
+            
             </div>
         </div>
 

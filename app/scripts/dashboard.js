@@ -33,6 +33,8 @@ class DashboardManager {
         this.initializeStudentHistory();
         this.initializeWelcomeAnimation();
         this.initializeAudioRecorder();
+        // Load saved bucket preference from main process
+        this.loadBucketPreference();
     }
     
     initializeAudioRecorder() {
@@ -180,6 +182,11 @@ class DashboardManager {
         
         // Student ID history storage key
         this.STUDENT_HISTORY_KEY = 'nebulaStudentHistory';
+
+        // Location selector element (dropdown matching duration style)
+        this.locationSelect = document.getElementById('locationSelect');
+        // Help icon for location
+        this.locationHelp = document.getElementById('locationHelp');
     }
     
     setupEventListeners() {
@@ -211,6 +218,21 @@ class DashboardManager {
             e.stopPropagation();
             this.showAddStudentDialog();
         });
+        
+        // Location selector dropdown (matches recording duration UI)
+        if (this.locationSelect) {
+            this.locationSelect.addEventListener('change', async (e) => {
+                const regionCode = e.target.value;
+                await this.setLocationPreference(regionCode);
+            });
+        }
+        // Location help icon click -> show explanatory notification
+        if (this.locationHelp) {
+            this.locationHelp.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.showNotification('选择离您位置更近的区域可以加快上传速度。', 'info');
+            });
+        }
         
         // Recording mode toggle
         this.normalModeBtn.addEventListener('click', () => this.setRecordingMode('normal'));
@@ -295,6 +317,9 @@ class DashboardManager {
                 
                 // Set offline mode display
                 this.modeValue.textContent = '线下模式';
+                
+                // Check and load COS credentials
+                this.checkAndLoadCOSCredentials();
             } catch (error) {
                 console.error('Failed to load user session:', error);
                 this.handleLogout();
@@ -302,6 +327,229 @@ class DashboardManager {
         } else {
             // No session found, redirect to login
             this.handleLogout();
+        }
+    }
+    
+    async checkAndLoadCOSCredentials() {
+        console.log('🔍 Checking COS credentials...');
+        
+        // First check if credentials already exist
+        if (window.electronAPI && window.electronAPI.getCOSCredentials) {
+            try {
+                const credentials = await window.electronAPI.getCOSCredentials();
+                console.log('   Current credentials status:', credentials);
+                
+                if (credentials.hasCredentials) {
+                    console.log('✅ COS credentials already configured');
+                    return;
+                }
+            } catch (error) {
+                console.error('❌ Error checking credentials:', error);
+            }
+        }
+        
+        // If no credentials, try to get them from API
+        console.log('⚠️  No COS credentials found, attempting to fetch from API...');
+        await this.fetchCOSCredentialsFromAPI();
+    }
+    
+    async fetchCOSCredentialsFromAPI() {
+        try {
+            // Get auth token for API requests
+            const getAuthToken = () => {
+                try {
+                    const token = localStorage.getItem('authToken');
+                    if (token) return token;
+                    const session = localStorage.getItem('nebulaSession');
+                    if (session) {
+                        const parsed = JSON.parse(session);
+                        if (parsed && parsed.token) return parsed.token;
+                    }
+                } catch (e) {
+                    console.warn('   Failed to get auth token:', e);
+                }
+                return null;
+            };
+            
+            const authToken = getAuthToken();
+            const baseURL = 'https://jsbgwdooqbgq.sealosbja.site';
+            
+            // Try to get credentials from a user info or config API endpoint
+            // Common endpoints: /api/user/info, /api/user/config, /api/config/cos
+            const possibleEndpoints = [
+                '/nodejs/api/user/info',
+                '/nodejs/api/user/config',
+                '/nodejs/api/config/cos',
+                '/api/user/info',
+                '/api/user/config',
+                '/api/config/cos'
+            ];
+            
+            for (const endpoint of possibleEndpoints) {
+                try {
+                    console.log(`   Trying endpoint: ${endpoint}`);
+                    const url = `${baseURL}${endpoint}`;
+                    
+                    const headers = {
+                        'Content-Type': 'application/json'
+                    };
+                    
+                    if (authToken) {
+                        headers['Authorization'] = `Bearer ${authToken}`;
+                    }
+                    
+                    const response = await fetch(url, {
+                        method: 'GET',
+                        headers: headers
+                    });
+                    
+                    if (!response.ok) {
+                        console.log(`   Endpoint ${endpoint} returned status ${response.status}`);
+                        continue;
+                    }
+                    
+                    const data = await response.json();
+                    console.log(`   Response from ${endpoint}:`, data);
+                    
+                    // Check for credentials in response
+                    let cosCredentials = null;
+                    
+                    // Check env_content
+                    if (data.env_content) {
+                        try {
+                            const envData = typeof data.env_content === 'string' 
+                                ? JSON.parse(data.env_content) 
+                                : data.env_content;
+                            if (envData.TENCENT_SECRET_ID && envData.TENCENT_SECRET_KEY) {
+                                cosCredentials = {
+                                    secretId: envData.TENCENT_SECRET_ID,
+                                    secretKey: envData.TENCENT_SECRET_KEY
+                                };
+                            }
+                        } catch (e) {
+                            console.warn('   Failed to parse env_content:', e);
+                        }
+                    }
+                    
+                    // Check direct fields
+                    if (!cosCredentials && data.TENCENT_SECRET_ID && data.TENCENT_SECRET_KEY) {
+                        cosCredentials = {
+                            secretId: data.TENCENT_SECRET_ID,
+                            secretKey: data.TENCENT_SECRET_KEY
+                        };
+                    }
+                    
+                    // Check nested in user or config object
+                    if (!cosCredentials && data.user) {
+                        if (data.user.TENCENT_SECRET_ID && data.user.TENCENT_SECRET_KEY) {
+                            cosCredentials = {
+                                secretId: data.user.TENCENT_SECRET_ID,
+                                secretKey: data.user.TENCENT_SECRET_KEY
+                            };
+                        }
+                    }
+                    
+                    if (!cosCredentials && data.config) {
+                        if (data.config.TENCENT_SECRET_ID && data.config.TENCENT_SECRET_KEY) {
+                            cosCredentials = {
+                                secretId: data.config.TENCENT_SECRET_ID,
+                                secretKey: data.config.TENCENT_SECRET_KEY
+                            };
+                        }
+                    }
+                    
+                    if (cosCredentials) {
+                        console.log('✅ Found COS credentials from API, saving...');
+                        await this.saveCOSCredentials(cosCredentials.secretId, cosCredentials.secretKey);
+                        return;
+                    }
+                } catch (error) {
+                    // Endpoint doesn't exist or failed, try next one
+                    console.log(`   Endpoint ${endpoint} failed or not available:`, error.message);
+                    continue;
+                }
+            }
+            
+            console.warn('⚠️  Could not fetch COS credentials from any API endpoint');
+            console.warn('   Please configure credentials manually or ensure API returns them during login');
+        } catch (error) {
+            console.error('❌ Error fetching COS credentials from API:', error);
+        }
+    }
+    
+    /**
+     * Load bucket preference from main process and set UI control
+     */
+    async loadBucketPreference() {
+        if (!window.electronAPI || !window.electronAPI.getBucketPreference) {
+            return;
+        }
+
+        try {
+            const pref = await window.electronAPI.getBucketPreference();
+            const regionCode = pref && pref.regionCode ? pref.regionCode : 'cn';
+            if (this.locationSelect) {
+                this.locationSelect.value = regionCode;
+                // Ensure the browser displays the selected option (force selectedIndex)
+                const idx = Array.from(this.locationSelect.options).findIndex(o => o.value === regionCode);
+                if (idx >= 0) this.locationSelect.selectedIndex = idx;
+            }
+        } catch (error) {
+            console.error('Failed to load bucket preference:', error);
+        }
+    }
+    
+    /**
+     * Save location preference via main process and update UI
+     * @param {boolean} useEurope
+     */
+    async setLocationPreference(regionCode) {
+        if (!window.electronAPI || !window.electronAPI.setBucketPreference) {
+            this.showNotification('无法访问应用接口，设置失败', 'error');
+            return;
+        }
+
+        try {
+            // Accept regionCode: 'eu'|'cn'|'na'
+            const result = await window.electronAPI.setBucketPreference(regionCode);
+            if (result && result.success) {
+                // Update UI select value and force selection display
+                if (this.locationSelect) {
+                    this.locationSelect.value = regionCode;
+                    const idx = Array.from(this.locationSelect.options).findIndex(o => o.value === regionCode);
+                    if (idx >= 0) this.locationSelect.selectedIndex = idx;
+                    // No synthetic dispatch here to avoid triggering the change handler again (would cause recursion)
+                }
+                this.showNotification('位置已更新', 'success');
+            } else {
+                this.showNotification('更新位置失败: ' + (result?.error || ''), 'error');
+            }
+        } catch (error) {
+            console.error('Failed to set location preference:', error);
+            this.showNotification('设置位置时出错', 'error');
+        }
+    }
+    
+    async saveCOSCredentials(secretId, secretKey) {
+        if (!window.electronAPI || !window.electronAPI.setCOSCredentials) {
+            console.error('❌ setCOSCredentials not available');
+            return false;
+        }
+        
+        try {
+            console.log('💾 Saving COS credentials...');
+            const result = await window.electronAPI.setCOSCredentials(secretId, secretKey);
+            
+            if (result && result.success) {
+                console.log('✅ COS credentials saved successfully');
+                return true;
+            } else {
+                console.warn('⚠️  Failed to save COS credentials:', result?.error);
+                return false;
+            }
+        } catch (error) {
+            console.error('❌ Error saving COS credentials:', error);
+            return false;
         }
     }
     
@@ -1822,6 +2070,25 @@ style.textContent = `
     @keyframes slideInRight {
         from { transform: translateX(100%); opacity: 0; }
         to { transform: translateX(0); opacity: 1; }
+    }
+    
+    /* Location label (increase font size to match design) */
+    #locationLabel {
+        font-size: 16px;
+        font-weight: 600;
+        color: #222;
+    }
+    /* Small help icon next to select */
+    #locationHelp {
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        padding: 4px;
+        vertical-align: middle;
+        color: #666;
+    }
+    #locationHelp:hover {
+        color: #111;
     }
 `;
 document.head.appendChild(style);
