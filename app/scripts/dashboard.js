@@ -16,7 +16,13 @@ class DashboardManager {
         this.classStarted = false;
         this.currentMode = 'offline';
         this.currentUser = null;
+        this.authToken = null;
+        this.apiBaseUrl = 'https://jcososnvyogo.sealosbja.site';
         this.audioRecorder = null;
+        this.recordingStartedAt = null;
+        this.stopInProgress = false;
+        this.uploadStatusUnsubscribe = null;
+        this.lastUploadStatus = null;
         
         this.fetchingStudentNamesPromise = null;
         
@@ -33,7 +39,7 @@ class DashboardManager {
         this.initializeStudentHistory();
         this.initializeWelcomeAnimation();
         this.initializeAudioRecorder();
-        // Load saved bucket preference from main process
+        this.initializeUploadStatusListener();
         this.loadBucketPreference();
     }
     
@@ -303,178 +309,76 @@ class DashboardManager {
     }
     
     loadUserInfo() {
-        // Load user session data
         const sessionData = localStorage.getItem('nebulaSession');
-        console.log('DEBUG: Raw session data from localStorage:', sessionData);
         if (sessionData) {
             try {
                 const session = JSON.parse(sessionData);
-                console.log('DEBUG: Parsed session object:', session);
-                console.log('DEBUG: session.username value:', session.username);
                 this.currentUser = session.username;
-                console.log('DEBUG: this.currentUser set to:', this.currentUser);
+                this.authToken = session.token || localStorage.getItem('authToken') || null;
+                this.apiBaseUrl = session.apiBaseUrl || localStorage.getItem('apiBaseUrl') || 'https://jcososnvyogo.sealosbja.site';
                 this.userValue.textContent = session.username;
-                
-                // Set offline mode display
                 this.modeValue.textContent = '线下模式';
-                
-                // Check and load COS credentials
-                this.checkAndLoadCOSCredentials();
             } catch (error) {
                 console.error('Failed to load user session:', error);
                 this.handleLogout();
             }
         } else {
-            // No session found, redirect to login
             this.handleLogout();
         }
     }
-    
-    async checkAndLoadCOSCredentials() {
-        console.log('🔍 Checking COS credentials...');
-        
-        // First check if credentials already exist
-        if (window.electronAPI && window.electronAPI.getCOSCredentials) {
-            try {
-                const credentials = await window.electronAPI.getCOSCredentials();
-                console.log('   Current credentials status:', credentials);
-                
-                if (credentials.hasCredentials) {
-                    console.log('✅ COS credentials already configured');
-                    return;
-                }
-            } catch (error) {
-                console.error('❌ Error checking credentials:', error);
-            }
+
+    initializeUploadStatusListener() {
+        if (!window.electronAPI || !window.electronAPI.onUploadStatus) {
+            return;
         }
-        
-        // If no credentials, try to get them from API
-        console.log('⚠️  No COS credentials found, attempting to fetch from API...');
-        await this.fetchCOSCredentialsFromAPI();
+
+        this.uploadStatusUnsubscribe = window.electronAPI.onUploadStatus((payload) => {
+            this.lastUploadStatus = payload;
+            this.handleUploadStatus(payload);
+        });
     }
-    
-    async fetchCOSCredentialsFromAPI() {
-        try {
-            // Get auth token for API requests
-            const getAuthToken = () => {
-                try {
-                    const token = localStorage.getItem('authToken');
-                    if (token) return token;
-                    const session = localStorage.getItem('nebulaSession');
-                    if (session) {
-                        const parsed = JSON.parse(session);
-                        if (parsed && parsed.token) return parsed.token;
-                    }
-                } catch (e) {
-                    console.warn('   Failed to get auth token:', e);
-                }
-                return null;
-            };
-            
-            const authToken = getAuthToken();
-            const baseURL = 'https://jsbgwdooqbgq.sealosbja.site';
-            
-            // Try to get credentials from a user info or config API endpoint
-            // Common endpoints: /api/user/info, /api/user/config, /api/config/cos
-            const possibleEndpoints = [
-                '/nodejs/api/user/info',
-                '/nodejs/api/user/config',
-                '/nodejs/api/config/cos',
-                '/api/user/info',
-                '/api/user/config',
-                '/api/config/cos'
-            ];
-            
-            for (const endpoint of possibleEndpoints) {
-                try {
-                    console.log(`   Trying endpoint: ${endpoint}`);
-                    const url = `${baseURL}${endpoint}`;
-                    
-                    const headers = {
-                        'Content-Type': 'application/json'
-                    };
-                    
-                    if (authToken) {
-                        headers['Authorization'] = `Bearer ${authToken}`;
-                    }
-                    
-                    const response = await fetch(url, {
-                        method: 'GET',
-                        headers: headers
-                    });
-                    
-                    if (!response.ok) {
-                        console.log(`   Endpoint ${endpoint} returned status ${response.status}`);
-                        continue;
-                    }
-                    
-                    const data = await response.json();
-                    console.log(`   Response from ${endpoint}:`, data);
-                    
-                    // Check for credentials in response
-                    let cosCredentials = null;
-                    
-                    // Check env_content
-                    if (data.env_content) {
-                        try {
-                            const envData = typeof data.env_content === 'string' 
-                                ? JSON.parse(data.env_content) 
-                                : data.env_content;
-                            if (envData.TENCENT_SECRET_ID && envData.TENCENT_SECRET_KEY) {
-                                cosCredentials = {
-                                    secretId: envData.TENCENT_SECRET_ID,
-                                    secretKey: envData.TENCENT_SECRET_KEY
-                                };
-                            }
-                        } catch (e) {
-                            console.warn('   Failed to parse env_content:', e);
-                        }
-                    }
-                    
-                    // Check direct fields
-                    if (!cosCredentials && data.TENCENT_SECRET_ID && data.TENCENT_SECRET_KEY) {
-                        cosCredentials = {
-                            secretId: data.TENCENT_SECRET_ID,
-                            secretKey: data.TENCENT_SECRET_KEY
-                        };
-                    }
-                    
-                    // Check nested in user or config object
-                    if (!cosCredentials && data.user) {
-                        if (data.user.TENCENT_SECRET_ID && data.user.TENCENT_SECRET_KEY) {
-                            cosCredentials = {
-                                secretId: data.user.TENCENT_SECRET_ID,
-                                secretKey: data.user.TENCENT_SECRET_KEY
-                            };
-                        }
-                    }
-                    
-                    if (!cosCredentials && data.config) {
-                        if (data.config.TENCENT_SECRET_ID && data.config.TENCENT_SECRET_KEY) {
-                            cosCredentials = {
-                                secretId: data.config.TENCENT_SECRET_ID,
-                                secretKey: data.config.TENCENT_SECRET_KEY
-                            };
-                        }
-                    }
-                    
-                    if (cosCredentials) {
-                        console.log('✅ Found COS credentials from API, saving...');
-                        await this.saveCOSCredentials(cosCredentials.secretId, cosCredentials.secretKey);
-                        return;
-                    }
-                } catch (error) {
-                    // Endpoint doesn't exist or failed, try next one
-                    console.log(`   Endpoint ${endpoint} failed or not available:`, error.message);
-                    continue;
-                }
-            }
-            
-            console.warn('⚠️  Could not fetch COS credentials from any API endpoint');
-            console.warn('   Please configure credentials manually or ensure API returns them during login');
-        } catch (error) {
-            console.error('❌ Error fetching COS credentials from API:', error);
+
+    getApiBaseUrl() {
+        if (this.apiBaseUrl) {
+            return this.apiBaseUrl;
         }
+
+        const stored = localStorage.getItem('apiBaseUrl');
+        if (stored && stored.trim()) {
+            this.apiBaseUrl = stored.trim();
+            return this.apiBaseUrl;
+        }
+
+        this.apiBaseUrl = 'https://jcososnvyogo.sealosbja.site';
+        return this.apiBaseUrl;
+    }
+
+    getAuthToken() {
+        if (this.authToken) {
+            return this.authToken;
+        }
+
+        const token = localStorage.getItem('authToken');
+        if (token) {
+            this.authToken = token;
+            return token;
+        }
+
+        try {
+            const session = JSON.parse(localStorage.getItem('nebulaSession') || '{}');
+            this.authToken = session.token || null;
+        } catch (error) {
+            this.authToken = null;
+        }
+
+        return this.authToken;
+    }
+
+    normalizeRegionCode(regionCode) {
+        if (regionCode === 'eu' || regionCode === 'cn') {
+            return regionCode;
+        }
+        return 'eu';
     }
     
     /**
@@ -487,10 +391,9 @@ class DashboardManager {
 
         try {
             const pref = await window.electronAPI.getBucketPreference();
-            const regionCode = pref && pref.regionCode ? pref.regionCode : 'cn';
+            const regionCode = this.normalizeRegionCode(pref && pref.regionCode ? pref.regionCode : 'eu');
             if (this.locationSelect) {
                 this.locationSelect.value = regionCode;
-                // Ensure the browser displays the selected option (force selectedIndex)
                 const idx = Array.from(this.locationSelect.options).findIndex(o => o.value === regionCode);
                 if (idx >= 0) this.locationSelect.selectedIndex = idx;
             }
@@ -510,15 +413,13 @@ class DashboardManager {
         }
 
         try {
-            // Accept regionCode: 'eu'|'cn'|'na'
-            const result = await window.electronAPI.setBucketPreference(regionCode);
+            const normalizedRegionCode = this.normalizeRegionCode(regionCode);
+            const result = await window.electronAPI.setBucketPreference(normalizedRegionCode);
             if (result && result.success) {
-                // Update UI select value and force selection display
                 if (this.locationSelect) {
-                    this.locationSelect.value = regionCode;
-                    const idx = Array.from(this.locationSelect.options).findIndex(o => o.value === regionCode);
+                    this.locationSelect.value = normalizedRegionCode;
+                    const idx = Array.from(this.locationSelect.options).findIndex(o => o.value === normalizedRegionCode);
                     if (idx >= 0) this.locationSelect.selectedIndex = idx;
-                    // No synthetic dispatch here to avoid triggering the change handler again (would cause recursion)
                 }
                 this.showNotification('位置已更新', 'success');
             } else {
@@ -527,29 +428,6 @@ class DashboardManager {
         } catch (error) {
             console.error('Failed to set location preference:', error);
             this.showNotification('设置位置时出错', 'error');
-        }
-    }
-    
-    async saveCOSCredentials(secretId, secretKey) {
-        if (!window.electronAPI || !window.electronAPI.setCOSCredentials) {
-            console.error('❌ setCOSCredentials not available');
-            return false;
-        }
-        
-        try {
-            console.log('💾 Saving COS credentials...');
-            const result = await window.electronAPI.setCOSCredentials(secretId, secretKey);
-            
-            if (result && result.success) {
-                console.log('✅ COS credentials saved successfully');
-                return true;
-            } else {
-                console.warn('⚠️  Failed to save COS credentials:', result?.error);
-                return false;
-            }
-        } catch (error) {
-            console.error('❌ Error saving COS credentials:', error);
-            return false;
         }
     }
     
@@ -960,8 +838,7 @@ class DashboardManager {
         try {
             // Encode student ID for URL
             const encodedId = encodeURIComponent(studentId.trim());
-            // Use the same base URL as other API calls
-            const apiUrl = `https://jsbgwdooqbgq.sealosbja.site/api/student/${encodedId}/name`;
+            const apiUrl = `${this.getApiBaseUrl()}/api/student/${encodedId}/name`;
             
             console.log(`getStudentName: Fetching student name for ID: ${studentId}`);
             console.log(`getStudentName: API URL: ${apiUrl}`);
@@ -1425,6 +1302,10 @@ class DashboardManager {
     
     async startClass() {
         try {
+            if (this.stopInProgress) {
+                return;
+            }
+
             // Validate Student ID before starting
             if (!this.validateStudentId()) {
                 this.showNotification('请输入有效的学生ID', 'error');
@@ -1461,6 +1342,7 @@ class DashboardManager {
             if (result.success) {
                 this.classStarted = true;
                 this.isRecording = true;
+                this.recordingStartedAt = Date.now();
                 this.startClassBtn.classList.add('active');
                 this.startClassBtn.querySelector('.btn-text').textContent = '停止上课';
                 this.statusValue.textContent = '上课中';
@@ -1475,6 +1357,9 @@ class DashboardManager {
                 this.timerModeBtn.disabled = true;
                 this.durationSelect.disabled = true;
                 this.customDurationInput.disabled = true;
+                if (this.locationSelect) {
+                    this.locationSelect.disabled = true;
+                }
                 
                 // Update recording indicator
                 this.recordBtn.classList.add('recording');
@@ -1533,299 +1418,234 @@ class DashboardManager {
     
     async stopClass() {
         try {
-            console.log('🛑 stopClass called');
+            if (this.stopInProgress) {
+                return;
+            }
+
+            this.stopInProgress = true;
             const studentId = this.studentIdInput.value.trim();
             const teacherId = this.currentUser;
-
-            // Clear timer if active
             this.clearTimer();
 
-            // Allow screen sleep after recording stops
             if (window.electronAPI && window.electronAPI.allowScreenSleep) {
                 try {
-                    const result = await window.electronAPI.allowScreenSleep();
-                    if (result && result.success) {
-                        console.log('💤 Screen sleep prevention disabled');
-                    } else {
-                        console.warn('💤 Failed to allow screen sleep:', result?.error);
-                    }
+                    await window.electronAPI.allowScreenSleep();
                 } catch (error) {
                     console.error('💤 Error allowing screen sleep:', error);
                 }
             }
 
-            // Show processing overlay immediately (before stopping recording)
-            console.log('🛑 Showing processing overlay...');
             this.showProcessingOverlay();
-            this.updateProcessingStep('upload', 'active');
+            this.setProcessingStage('stopping_recording');
 
-            // Stop audio recording first
             let audioBlob = null;
             if (this.isRecording && this.audioRecorder) {
                 try {
-                    console.log('🛑 Stopping audio recording...');
                     audioBlob = await this.audioRecorder.stopRecording();
-                    console.log('🛑 Audio recording stopped, blob size:', audioBlob ? audioBlob.size : 0);
                 } catch (recordingError) {
-                    console.error('🛑 Error stopping recording:', recordingError);
-                    this.showNotification('停止录音时出错', 'warning');
+                    throw new Error('停止录音失败，请重试');
                 }
-            } else {
-                console.warn('🛑 No active recording to stop');
             }
-            
-            // Upload audio to COS if recording was successful
-            let audioUrl = null;
-            if (audioBlob && audioBlob.size > 0) {
-                try {
-                    console.log('Uploading audio to COS...');
-                    this.updateProcessingStep('upload', 'active');
-                    
-                    // Convert blob to base64 for IPC
-                    const reader = new FileReader();
-                    const base64Audio = await new Promise((resolve, reject) => {
-                        reader.onloadend = () => {
-                            const base64 = reader.result.split(',')[1]; // Remove data:audio/webm;base64, prefix
-                            resolve(base64);
-                        };
-                        reader.onerror = reject;
-                        reader.readAsDataURL(audioBlob);
-                    });
-                    
-                    // Generate filename with timestamp and student ID
-                    const timestamp = Date.now();
-                    const fileName = `audio/${timestamp}_${studentId || 'unknown'}.webm`;
-                    
-                    // Upload via IPC
-                    if (window.electronAPI && window.electronAPI.uploadAudioToCOS) {
-                        const uploadResult = await window.electronAPI.uploadAudioToCOS(base64Audio, fileName);
-                        if (uploadResult && uploadResult.success) {
-                            audioUrl = uploadResult.url;
-                            console.log('Audio uploaded successfully:', audioUrl);
-                            this.updateProcessingStep('upload', 'completed');
-                        } else {
-                            throw new Error('Upload failed: ' + (uploadResult?.error || 'Unknown error'));
-                        }
-                    } else {
-                        throw new Error('Electron API not available');
-                    }
-                } catch (uploadError) {
-                    console.error('Failed to upload audio:', uploadError);
-                    this.showNotification('音频上传失败: ' + uploadError.message, 'error');
-                    // Continue even if upload fails
-                }
-            } else {
-                console.warn('No audio blob to upload');
-                this.updateProcessingStep('upload', 'completed');
-            }
-            
-            // Call Python backend to stop Star-System
-            console.log('DEBUG: About to call Python STOP with teacher_id:', this.currentUser);
-            const result = await this.callMainPython(this.currentMode, 'stop', null, this.currentUser);
-            
-            if (result.success) {
-                // Show success with audio URL if available
-                if (audioUrl) {
-                    console.log('Audio URL:', audioUrl);
-                    // Store audio URL for potential use
-                    this.lastAudioUrl = audioUrl;
-                }
 
-                // Send analysis request in background (fire and forget)
-                // Don't wait for response - return to dashboard after 1.5 seconds
-                this.triggerAnalysisRequest(audioUrl, studentId, teacherId).catch(error => {
-                    console.error('Background analysis request failed:', error);
-                    // Silently handle errors in background
-                });
-
-                // Wait 1.5 seconds before returning to dashboard
-                setTimeout(() => {
-                    this.hideProcessingOverlay();
-                    this.resetClassUI();
-                }, 1500);
-                
-            } else {
-                this.hideProcessingOverlay();
-                throw new Error(result.error || 'Failed to stop Star-System');
+            if (!audioBlob || audioBlob.size === 0) {
+                throw new Error('没有可上传的音频数据');
             }
-            
+
+            const uploadRequest = await this.buildUploadRequest(audioBlob, studentId, teacherId);
+            const uploadResult = await window.electronAPI.uploadAudioToCOS(uploadRequest);
+
+            if (!uploadResult || !uploadResult.success) {
+                throw new Error(uploadResult?.error || '音频上传失败');
+            }
+
+            this.lastAudioUrl = uploadResult.url;
+            this.setProcessingStage('completed', {
+                progress: 100,
+                uploadedBytes: uploadResult.size || audioBlob.size,
+                totalBytes: uploadResult.size || audioBlob.size,
+                fileUrl: uploadResult.url
+            });
+
+            await this.delay(250);
+            this.hideProcessingOverlay();
+            this.resetClassUI({ notifyMessage: '音频已上传，后台正在分析，可以开始新课程', notifyType: 'success' });
         } catch (error) {
             console.error('Failed to stop class:', error);
+            this.setProcessingError(error.message || '停止课程失败');
+            await this.delay(300);
             this.hideProcessingOverlay();
+            this.resetClassUI({ notify: false });
             this.showNotification(error.message || '停止课程失败', 'error');
+        } finally {
+            this.stopInProgress = false;
         }
     }
 
     async triggerAnalysisRequest(audioUrl, studentId, teacherId) {
-        // This method runs in background - no UI updates needed
-        if (!audioUrl) {
+        return null;
+    }
+
+    async blobToBase64(audioBlob) {
+        const reader = new FileReader();
+        return new Promise((resolve, reject) => {
+            reader.onloadend = () => {
+                const result = reader.result || '';
+                resolve(result.includes(',') ? result.split(',')[1] : result);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(audioBlob);
+        });
+    }
+
+    async buildUploadRequest(audioBlob, studentId, teacherId) {
+        if (!window.electronAPI || !window.electronAPI.uploadAudioToCOS) {
+            throw new Error('Electron API not available');
+        }
+
+        const authToken = this.getAuthToken();
+        if (!authToken) {
+            throw new Error('登录状态失效，请重新登录后再试');
+        }
+
+        const regionCode = this.normalizeRegionCode(this.locationSelect?.value || 'eu');
+        const durationSeconds = Math.max(
+            30 * 60,
+            Math.ceil(((Date.now() - (this.recordingStartedAt || Date.now())) / 1000)) + 10 * 60
+        );
+
+        return {
+            audioData: await this.blobToBase64(audioBlob),
+            fileName: `audio/${Date.now()}_${studentId || 'unknown'}.webm`,
+            studentId,
+            teacherId,
+            authToken,
+            regionCode,
+            durationSeconds,
+            recordingMode: 'offline',
+            apiBaseUrl: this.getApiBaseUrl(),
+            contentType: audioBlob.type || 'audio/webm'
+        };
+    }
+
+    handleUploadStatus(payload = {}) {
+        if (!payload.stage) {
             return;
         }
 
-        if (!teacherId || !studentId) {
-            console.warn('Missing teacher or student information for analysis request.', {
-                teacherId,
-                studentId
-            });
+        if (payload.stage === 'error') {
+            this.setProcessingError(payload.error || '上传失败');
             return;
         }
 
-        const fetchFn = (typeof window !== 'undefined' && window.fetch)
-            ? window.fetch.bind(window)
-            : (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
-
-        if (!fetchFn) {
-            console.warn('Fetch API is not available. Skipping analysis request.');
-            return;
-        }
-
-        try {
-            // Send request without waiting for response
-            const response = await fetchFn('https://jsbgwdooqbgq.sealosbja.site/api/transcribe-and-analyze', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    recording_mode: 'offline',
-                    teacher_id: teacherId,
-                    student_id: studentId,
-                    MIC: {
-                        url: audioUrl
-                    }
-                })
-            });
-
-            if (!response.ok) {
-                throw new Error(`分析请求失败，HTTP 状态码: ${response.status}`);
-            }
-
-            // Read response in background (don't block)
-            response.json().catch(() => null).then(() => {
-                console.log('Analysis API request completed successfully.');
-            });
-        } catch (error) {
-            console.error('Analysis API request failed:', error);
-            // Don't show notification - this runs in background
-        }
+        this.setProcessingStage(payload.stage, payload);
     }
 
     showProcessingOverlay() {
         const overlay = document.getElementById('processingOverlay');
         overlay.style.display = 'flex';
-        
-        // Reset all steps to initial state
-        const steps = ['step-transcription', 'step-analysis', 'step-upload'];
-        steps.forEach(stepId => {
-            const step = document.getElementById(stepId);
-            if (step) {
-                step.classList.remove('active', 'completed');
-            }
-        });
-        
-        // Start with upload step (since we're uploading audio)
-        const uploadStep = document.getElementById('step-upload');
-        if (uploadStep) {
-            uploadStep.classList.add('active');
+        overlay.classList.remove('success', 'no-data', 'error');
+        document.getElementById('processingTitle').textContent = '正在停止录音...';
+        document.getElementById('processingMessage').textContent = '请保持设备开启，不要关闭笔记本电脑';
+        this.updateProcessingProgress(10, '正在准备上传');
+    }
+
+    updateProcessingProgress(progress, label) {
+        const progressFill = document.getElementById('processingProgressFill');
+        const progressValue = document.getElementById('processingProgressValue');
+        const progressLabel = document.getElementById('processingProgressLabel');
+        const safeProgress = Math.max(0, Math.min(100, Math.round(progress || 0)));
+
+        if (progressFill) {
+            progressFill.style.width = `${safeProgress}%`;
+        }
+
+        if (progressValue) {
+            progressValue.textContent = `${safeProgress}%`;
+        }
+
+        if (progressLabel && label) {
+            progressLabel.textContent = label;
         }
     }
 
-    updateProcessingStep(stepName, status = 'active') {
-        const stepMap = {
-            'transcription': 'step-transcription',
-            'analysis': 'step-analysis', 
-            'upload': 'step-upload'
-        };
-        
-        const stepId = stepMap[stepName];
-        if (!stepId) return;
-        
-        const step = document.getElementById(stepId);
-        
-        if (status === 'completed') {
-            step.classList.remove('active');
-            step.classList.add('completed');
-        } else if (status === 'active') {
-            step.classList.add('active');
-        }
-    }
-
-    async monitorAnalysisPipeline() {
-        try {
-            // This is a pure frontend project - no server to poll
-            // Simulate processing steps with time-based updates
-            console.log('Frontend mode: Simulating analysis pipeline');
-            
-            // Start with transcription step
-            this.updateProcessingStep('transcription', 'active');
-            await this.delay(2000); // 2 seconds
-            
-            // Move to analysis step
-            this.updateProcessingStep('transcription', 'completed');
-            this.updateProcessingStep('analysis', 'active');
-            await this.delay(3000); // 3 seconds
-            
-            // Complete all steps
-            this.updateProcessingStep('analysis', 'completed');
-            this.updateProcessingStep('upload', 'completed');
-            
-            // Show success
-            this.showProcessingSuccess(true);
-            
-        } catch (error) {
-            console.error('Analysis pipeline monitoring failed:', error);
-            this.hideProcessingOverlay();
-            this.showNotification('分析处理失败', 'error');
-        }
-    }
-
-    async waitForUploadCompletion() {
-        // Poll the server to check if upload is complete
-        // This simulates checking the actual analysis results
-        return new Promise((resolve) => {
-            // Simulate random chance of having data or no data
-            setTimeout(() => {
-                // In reality, this would check server logs or status endpoint
-                // For now, we'll assume upload attempt was made regardless of data
-                resolve(true); // Always resolve as attempt was made
-            }, 2000);
-        });
-    }
-
-    showProcessingSuccess(hasData = true) {
+    setProcessingStage(stage, payload = {}) {
         const overlay = document.getElementById('processingOverlay');
         const title = document.getElementById('processingTitle');
         const message = document.getElementById('processingMessage');
         const warning = overlay.querySelector('.processing-warning span:last-child');
-        
-        if (hasData) {
-            overlay.classList.add('success');
-            title.textContent = '上传完成！';
-            message.textContent = '音频已成功上传到云端';
-        } else {
-            overlay.classList.add('no-data');
-            title.textContent = '上传完成！';
-            message.textContent = '音频上传完成';
-        }
-        
+
         if (warning) {
-            warning.textContent = '您现在可以关闭笔记本电脑或开始新的课程';
+            warning.textContent = '请保持设备开启，直到看到上传完成';
         }
-        
-        // Immediately return to dashboard state
-        this.hideProcessingOverlay();
-        this.resetClassUI();
+
+        if (stage === 'stopping_recording') {
+            title.textContent = '正在准备上传...';
+            message.textContent = '正在停止录音并保存本节课音频';
+            this.updateProcessingProgress(10, '正在准备上传');
+        } else if (stage === 'requesting_sts') {
+            title.textContent = '正在获取上传凭证...';
+            message.textContent = '正在向服务器申请临时上传权限';
+            this.updateProcessingProgress(25, '正在获取临时凭证');
+        } else if (stage === 'multipart_uploading') {
+            const uploadProgress = Number.isFinite(payload.progress) ? payload.progress : 0;
+            const stageProgress = 30 + Math.round((Math.max(0, Math.min(100, uploadProgress)) * 60) / 100);
+            title.textContent = '正在上传音频...';
+            message.textContent = `音频上传中，已完成 ${uploadProgress}%`;
+            this.updateProcessingProgress(stageProgress, '正在上传音频');
+        } else if (stage === 'analysis_in_cloud') {
+            title.textContent = '正在提交服务器处理...';
+            message.textContent = '音频已上传，正在通知服务器开始后台分析';
+            this.updateProcessingProgress(95, '正在通知服务器');
+        } else if (stage === 'completed') {
+            overlay.classList.add('success');
+            title.textContent = '上传完成';
+            message.textContent = '音频已上传，后台正在分析，您现在可以开始下一节课';
+            this.updateProcessingProgress(100, '可以开始下一节课');
+            if (warning) {
+                warning.textContent = '分析会继续在后台进行，不影响下一节课';
+            }
+        }
     }
 
-    resetClassUI() {
-        // Update UI state to ready for next class
+    setProcessingError(message) {
+        const overlay = document.getElementById('processingOverlay');
+        const title = document.getElementById('processingTitle');
+        const body = document.getElementById('processingMessage');
+        const warning = overlay.querySelector('.processing-warning span:last-child');
+
+        overlay.classList.add('error');
+        title.textContent = '处理失败';
+        body.textContent = message;
+        this.updateProcessingProgress(100, '处理失败');
+        if (warning) {
+            warning.textContent = '本地录音已停止，请修复问题后重新开始';
+        }
+    }
+
+    async waitForUploadCompletion() {
+        return true;
+    }
+
+    showProcessingSuccess(hasData = true) {
+        this.setProcessingStage('completed', {
+            progress: hasData ? 100 : 0
+        });
+    }
+
+    resetClassUI(options = {}) {
+        const {
+            notify = true,
+            notifyMessage = '音频已上传，后台正在分析，可以开始新课程',
+            notifyType = 'success'
+        } = options;
+
         this.classStarted = false;
         this.isRecording = false;
+        this.recordingStartedAt = null;
+        this.stopInProgress = false;
         
-        // Clear timer
         this.clearTimer();
         
-        // Ensure screen sleep is allowed (safety measure)
         if (window.electronAPI && window.electronAPI.allowScreenSleep) {
             window.electronAPI.allowScreenSleep().catch(error => {
                 console.error('💤 Error allowing screen sleep in resetClassUI:', error);
@@ -1850,18 +1670,22 @@ class DashboardManager {
         this.timerModeBtn.disabled = false;
         this.durationSelect.disabled = false;
         this.customDurationInput.disabled = false;
+        if (this.locationSelect) {
+            this.locationSelect.disabled = false;
+        }
         
-        this.showNotification('分析完成，可以开始新课程', 'success');
+        if (notify) {
+            this.showNotification(notifyMessage, notifyType);
+        }
     }
 
     hideProcessingOverlay() {
         const overlay = document.getElementById('processingOverlay');
         overlay.style.display = 'none';
-        overlay.classList.remove('success', 'no-data');
-        
-        // Reset overlay content
-        document.getElementById('processingTitle').textContent = '正在上传音频...';
+        overlay.classList.remove('success', 'no-data', 'error');
+        document.getElementById('processingTitle').textContent = '正在停止录音...';
         document.getElementById('processingMessage').textContent = '请保持设备开启，不要关闭笔记本电脑';
+        this.updateProcessingProgress(10, '正在准备上传');
         const warning = overlay.querySelector('.processing-warning span:last-child');
         if (warning) {
             warning.textContent = '上传过程可能需要几秒钟，请耐心等待';
@@ -1873,14 +1697,17 @@ class DashboardManager {
     }
     
     handleLogout() {
-        // Clear session data and environment variables
         localStorage.removeItem('nebulaSession');
-        delete window.nebula_env;
-        
-        // Show logout message
+        localStorage.removeItem('authToken');
+        this.authToken = null;
+        this.apiBaseUrl = 'https://jcososnvyogo.sealosbja.site';
+        if (this.uploadStatusUnsubscribe) {
+            this.uploadStatusUnsubscribe();
+            this.uploadStatusUnsubscribe = null;
+        }
+
         this.showNotification('已退出登录', 'success');
-        
-        // Navigate back to login
+
         setTimeout(() => {
             if (window.electronAPI) {
                 window.electronAPI.navigateToLogin();
@@ -2092,4 +1919,3 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
-

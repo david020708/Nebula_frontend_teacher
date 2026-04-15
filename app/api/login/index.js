@@ -9,8 +9,7 @@ const request = require('../../http/request');
  * @returns {Promise<{
  *   success: boolean,
  *   message: string,
- *   teacher?: { username: string, name: string, sessionToken: string },
- *   env_content?: string
+ *   teacher?: { username: string, name: string, sessionToken: string }
  * }>}
  */
 function login(payload) {
@@ -29,5 +28,4 @@ function login(payload) {
 module.exports = {
   login
 };
-
 

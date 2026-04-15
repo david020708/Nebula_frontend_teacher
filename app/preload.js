@@ -1,7 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Expose protected methods that allow the renderer process to use
-// the ipcRenderer without exposing the entire object
 contextBridge.exposeInMainWorld('electronAPI', {
   navigateToDashboard: () => ipcRenderer.invoke('navigate-to-dashboard'),
   navigateToLogin: () => ipcRenderer.invoke('navigate-to-login'),
@@ -9,18 +7,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showInfoDialog: (title, content) => ipcRenderer.invoke('show-info-dialog', title, content),
   shutdownApp: () => ipcRenderer.invoke('shutdown-app'),
   callPython: (scriptName, args) => ipcRenderer.invoke('call-python', scriptName, args),
-  // Audio recording and upload methods
-  uploadAudioToCOS: (audioData, fileName) => ipcRenderer.invoke('upload-audio-cos', audioData, fileName),
+  uploadAudioToCOS: (uploadRequest) => ipcRenderer.invoke('upload-audio-cos', uploadRequest),
   getAudioRecordingState: () => ipcRenderer.invoke('get-recording-state'),
-  // Screen sleep prevention methods
+  onUploadStatus: (listener) => {
+    const wrappedListener = (_event, payload) => listener(payload);
+    ipcRenderer.on('upload-status', wrappedListener);
+    return () => {
+      ipcRenderer.removeListener('upload-status', wrappedListener);
+    };
+  },
   preventScreenSleep: () => ipcRenderer.invoke('prevent-screen-sleep'),
   allowScreenSleep: () => ipcRenderer.invoke('allow-screen-sleep'),
-  // COS credentials management
-  setCOSCredentials: (secretId, secretKey) => ipcRenderer.invoke('set-cos-credentials', secretId, secretKey),
-  getCOSCredentials: () => ipcRenderer.invoke('get-cos-credentials')
-  ,
-  // Bucket preference (EU / China) - allow renderer to read and change storage bucket
   getBucketPreference: () => ipcRenderer.invoke('get-bucket-preference'),
   setBucketPreference: (useEurope) => ipcRenderer.invoke('set-bucket-preference', useEurope)
 });
-

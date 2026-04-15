@@ -5,8 +5,8 @@
 ### 接口信息
 
 - **接口地址**: `GET /api/student/{student_id}/name`
-- **部署地址**: `https://jsbgwdooqbgq.sealosbja.site`
-- **完整URL**: `https://jsbgwdooqbgq.sealosbja.site/api/student/{student_id}/name`
+- **部署地址**: `https://jcososnvyogo.sealosbja.site`
+- **完整URL**: `https://jcososnvyogo.sealosbja.site/api/student/{student_id}/name`
 - **请求方法**: `GET`
 - **Content-Type**: `application/json`
 - **认证**: ❌ **不需要认证**，可直接调用
@@ -65,7 +65,7 @@
 async function getStudentName(studentId) {
     try {
         // 使用完整的部署地址，或根据环境变量配置
-        const baseUrl = 'https://jsbgwdooqbgq.sealosbja.site'; // 或从环境变量读取
+        const baseUrl = 'https://jcososnvyogo.sealosbja.site'; // 或从环境变量读取
         const encodedId = encodeURIComponent(studentId);
         const response = await fetch(`${baseUrl}/api/student/${encodedId}/name`);
         
@@ -121,7 +121,7 @@ interface StudentNameResponse {
  */
 async function getStudentName(studentId: string): Promise<string | null> {
     try {
-        const baseUrl = 'https://jsbgwdooqbgq.sealosbja.site';
+        const baseUrl = 'https://jcososnvyogo.sealosbja.site';
         const encodedId = encodeURIComponent(studentId);
         const response = await fetch(`${baseUrl}/api/student/${encodedId}/name`);
         
@@ -166,7 +166,7 @@ import axios from 'axios';
  */
 async function getStudentName(studentId) {
     try {
-        const baseUrl = 'https://jsbgwdooqbgq.sealosbja.site';
+        const baseUrl = 'https://jcososnvyogo.sealosbja.site';
         const encodedId = encodeURIComponent(studentId);
         const response = await axios.get(`${baseUrl}/api/student/${encodedId}/name`);
         const data = response.data;
@@ -407,23 +407,23 @@ async function getStudentNameWithCache(studentId) {
 
 ```bash
 # 生产环境
-curl -X GET "https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name"
+curl -X GET "https://jcososnvyogo.sealosbja.site/api/student/12345/name"
 
 # 本地开发环境（如果运行在本地）
-curl -X GET "http://localhost:8080/api/student/12345/name"
+curl -X GET "https://jcososnvyogo.sealosbja.site/api/student/12345/name"
 ```
 
 #### 使用浏览器
 
 直接在浏览器地址栏访问：
 ```
-https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
+https://jcososnvyogo.sealosbja.site/api/student/12345/name
 ```
 
 #### 使用 Postman
 
 1. 方法: `GET`
-2. URL: `https://jsbgwdooqbgq.sealosbja.site/api/student/{student_id}/name`
+2. URL: `https://jcososnvyogo.sealosbja.site/api/student/{student_id}/name`
 3. 将 `{student_id}` 替换为实际的学生ID
 4. **不需要**添加任何认证头
 
@@ -431,11 +431,11 @@ https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
 
 更多API接口文档和在线测试，请访问：
 - **生产环境**:
-  - Swagger UI: `https://jsbgwdooqbgq.sealosbja.site/docs`
-  - ReDoc: `https://jsbgwdooqbgq.sealosbja.site/redoc`
+  - Swagger UI: `https://jcososnvyogo.sealosbja.site/docs`
+  - ReDoc: `https://jcososnvyogo.sealosbja.site/redoc`
 - **本地开发环境**（如果运行在本地）:
-  - Swagger UI: `http://localhost:8080/docs`
-  - ReDoc: `http://localhost:8080/redoc`
+  - Swagger UI: `https://jcososnvyogo.sealosbja.site/docs`
+  - ReDoc: `https://jcososnvyogo.sealosbja.site/redoc`
 
 ### 故障排查
 
@@ -445,13 +445,13 @@ https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
 
 1. **检查服务是否正常运行**:
    ```bash
-   curl https://jsbgwdooqbgq.sealosbja.site/api/health
+   curl https://jcososnvyogo.sealosbja.site/api/health
    ```
    应该返回 `{"status": "healthy", "service": "nebula-api", ...}`
 
 2. **检查接口是否在 OpenAPI 文档中注册**:
    ```bash
-   curl -s "https://jsbgwdooqbgq.sealosbja.site/openapi.json" | python3 -c "import sys, json; data = json.load(sys.stdin); paths = list(data.get('paths', {}).keys()); print('已注册的API路径:'); [print(f'  - {p}') for p in sorted(paths)]"
+   curl -s "https://jcososnvyogo.sealosbja.site/openapi.json" | python3 -c "import sys, json; data = json.load(sys.stdin); paths = list(data.get('paths', {}).keys()); print('已注册的API路径:'); [print(f'  - {p}') for p in sorted(paths)]"
    ```
    - ✅ 当前状态 (2025-11-24): `/api/student/{student_id}/name` 已在 OpenAPI 文档中注册
    - 如果接口不在列表中，需要联系后端工程师确认接口部署状态
@@ -477,7 +477,7 @@ https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
 
 1. **检查错误详情**:
    ```bash
-   curl -s "https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name" | python3 -m json.tool
+   curl -s "https://jcososnvyogo.sealosbja.site/api/student/12345/name" | python3 -m json.tool
    ```
    当前返回: `{"detail": "数据库SDK未安装。注意：如果系统能上传数据，SDK应该是已安装的，请检查部署环境配置"}`
 
@@ -501,15 +501,15 @@ https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
 
 ```bash
 # 测试健康检查
-curl https://jsbgwdooqbgq.sealosbja.site/api/health
+curl https://jcososnvyogo.sealosbja.site/api/health
 
 # 测试数据库连接（✅ 成功）
-curl https://jsbgwdooqbgq.sealosbja.site/api/test-database
+curl https://jcososnvyogo.sealosbja.site/api/test-database
 
 # 测试学生接口（⚠️ 返回 500，但数据库连接正常）
-curl https://jsbgwdooqbgq.sealosbja.site/api/student/12345/name
+curl https://jcososnvyogo.sealosbja.site/api/student/12345/name
 
 # 检查 OpenAPI 文档
-curl -s "https://jsbgwdooqbgq.sealosbja.site/openapi.json" | python3 -m json.tool
+curl -s "https://jcososnvyogo.sealosbja.site/openapi.json" | python3 -m json.tool
 ```
 

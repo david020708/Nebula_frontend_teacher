@@ -318,9 +318,10 @@ Nebula 是一套基于 Electron + Python 的智能课堂监控系统，专为教
 
 #### `.env` - 环境变量配置
 ```env
-TENCENT_SECRET_ID=your_secret_id_here
-TENCENT_SECRET_KEY=your_secret_key_here
+API_BASE_URL=https://jcososnvyogo.sealosbja.site
 ```
+
+桌面端不再读取或保存长期 COS 密钥。登录后仅保存业务 token，真正停止上课并开始上传时才向后端请求 STS 临时凭证，然后使用 multipart 直传 COS。
 
 #### `package.json` - Node.js依赖配置
 - **作用**：定义前端项目的依赖和脚本

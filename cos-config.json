@@ -1,4 +1,3 @@
 {
-  "USE_EUROPE_BUCKET": true,
-  "PREFERRED_COS_REGION": "na"
+  "PREFERRED_COS_REGION": "eu"
 }

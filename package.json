@@ -25,7 +25,9 @@
     "postinstall": "electron-builder install-app-deps",
     "check-deps": "npm ls",
     "bundle-python": "bash ./create_standalone_bundle.sh",
-    "prebuild": "npm run bundle-python"
+    "prebuild": "npm run bundle-python",
+    "watch:dist": "node ./tools/watch-and-build.js",
+    "verify-signing": "node ./scripts/verify-signing.js"
   },
   "keywords": [
     "education",
@@ -42,7 +44,6 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@cloudbase/node-sdk": "^3.10.1",
     "axios": "^1.13.2",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
@@ -61,7 +62,7 @@
   },
   "build": {
     "appId": "com.nebula.star-system",
-    "productName": "Nebula Star-System",
+    "productName": "Nebula",
     "copyright": "Copyright © 2024 Nebula Team",
     "directories": {
       "output": "dist",
@@ -101,8 +102,10 @@
       "!python-dist/Frameworks/**",
       "!python-dist/*.sh",
       "!node_modules/.cache",
+      "!**/node_modules/bcrypt/**",
       "!*.log",
       "!*.backup*",
+      "!app/**/*.backup*",
       "!dmg-temp",
       "python-dist/nebula_python_bundled*",
       "python-dist/nebula_python_macos13_compatible*",
@@ -128,15 +131,14 @@
       "target": {
         "target": "dmg",
         "arch": [
-          "arm64",
-          "x64"
+          "arm64"
         ]
       },
       "icon": "icon.icns",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
-      "gatekeeperAssess": false,
-      "hardenedRuntime": false,
+      "gatekeeperAssess": true,
+      "hardenedRuntime": true,
       "extendInfo": {
         "NSCameraUsageDescription": "Nebula needs camera access to monitor attention and emotions during class sessions.",
         "NSMicrophoneUsageDescription": "Nebula needs microphone access to record audio for transcription and analysis.",
@@ -146,10 +148,13 @@
         "CFBundleShortVersionString": "1.2.3",
         "CFBundleVersion": "1.2.3"
       },
-      "identity": null,
-      "type": "distribution"
+      "identity": "Developer ID Application",
+      "type": "distribution",
+      "notarize": false
     },
+    "afterSign": "notarize.js",
     "dmg": {
+      "artifactName": "Nebula.dmg",
       "icon": "icon.icns",
       "background": null,
       "contents": [
@@ -174,7 +179,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico",
@@ -185,7 +192,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Nebula Star-System",
+      "shortcutName": "Nebula",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",

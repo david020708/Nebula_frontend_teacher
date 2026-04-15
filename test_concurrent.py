@@ -4,7 +4,7 @@ import asyncio, aiohttp, time, json, psutil
 # === EDIT ME ===
 # SSL on the target host is failing verification in this environment, so we
 # disable TLS verification in the aiohttp connector below.
-API_URL = "https://jsbgwdooqbgq.sealosbja.site/api/transcribe-and-analyze"
+API_URL = "https://jcososnvyogo.sealosbja.site/api/transcribe-and-analyze"
 MIC_URL = "https://nebulaeu-1352755232.cos.eu-frankfurt.myqcloud.com/audio/1765544896708_38930Nebulastudent1765540927416.webm"       # change to your MIC audio URL
 SYSTEM_URL = "https://example.com/system.wav" # change to your SYSTEM audio URL (or same as MIC in offline)
 STUDENT_ID = "STU_TEST"

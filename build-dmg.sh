@@ -34,6 +34,30 @@ if [ ! -f "build/entitlements.mac.plist" ]; then
     exit 1
 fi
 
+# 检查 Apple 开发者证书环境变量
+echo -e "${YELLOW}📋 步骤 1.5: 检查 Apple 证书配置...${NC}"
+if [ -z "$APPLE_ID" ]; then
+    echo -e "${RED}❌ 错误: 未设置 APPLE_ID 环境变量${NC}"
+    echo -e "${YELLOW}请设置以下环境变量:${NC}"
+    echo -e "  export APPLE_ID='your-apple-id@example.com'"
+    echo -e "  export APPLE_ID_PASSWORD='abcd-efgh-ijkl-mnop'"
+    echo -e "  export APPLE_TEAM_ID='A1B2C3D4E5'"
+    echo -e "${YELLOW}详细配置请参考: APPLE_CERT_CONFIG.md${NC}"
+    exit 1
+fi
+
+if [ -z "$APPLE_ID_PASSWORD" ]; then
+    echo -e "${RED}❌ 错误: 未设置 APPLE_ID_PASSWORD 环境变量${NC}"
+    exit 1
+fi
+
+if [ -z "$APPLE_TEAM_ID" ]; then
+    echo -e "${RED}❌ 错误: 未设置 APPLE_TEAM_ID 环境变量${NC}"
+    exit 1
+fi
+
+echo -e "${GREEN}✅ Apple 证书配置验证通过${NC}"
+
 # 检查 Node.js 和 npm
 echo -e "${YELLOW}📋 步骤 2: 检查环境...${NC}"
 if ! command -v node &> /dev/null; then
@@ -65,9 +89,10 @@ if [ -d "dist" ]; then
     rm -rf dist/*
 fi
 
-# 构建 DMG
-echo -e "${YELLOW}📋 步骤 5: 构建 DMG...${NC}"
-echo -e "${GREEN}⚡ 开始构建，这可能需要几分钟...${NC}"
+# 构建 DMG（包含代码签名和公证）
+echo -e "${YELLOW}📋 步骤 5: 构建 DMG（代码签名 + 公证）...${NC}"
+echo -e "${GREEN}⚡ 开始构建，这可能需要 10-20 分钟（包括公证时间）...${NC}"
+echo -e "${GREEN}📝 构建步骤: 打包 → 代码签名 → 上传公证 → 等待验证 → 完成${NC}"
 
 # 根据系统架构选择构建目标
 ARCH=$(uname -m)
@@ -106,8 +131,13 @@ echo -e "DMG 文件位置: ${GREEN}$DMG_FILE${NC}"
 echo -e "文件大小: ${GREEN}$DMG_SIZE${NC}"
 echo ""
 echo -e "${YELLOW}💡 提示:${NC}"
-echo -e "   1. 双击 DMG 文件打开"
+echo -e "   1. 双击 DMG 文件打开（现在已签名并公证）"
 echo -e "   2. 将应用程序拖拽到 Applications 文件夹"
-echo -e "   3. 在 Applications 中启动应用"
+echo -e "   3. 在 Applications 中启动应用（不会显示安全警告）"
+echo ""
+echo -e "${GREEN}🔐 安全特性:${NC}"
+echo -e "   ✅ 已通过 Apple 代码签名"
+echo -e "   ✅ 已通过 Apple 公证验证"
+echo -e "   ✅ 启用硬化运行时保护"
 echo ""
 

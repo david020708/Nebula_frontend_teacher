@@ -881,7 +881,7 @@ const audioUrl = uploadResult.url;
 async triggerAnalysisRequest(audioUrl, studentId, teacherId) {
     // 不等待响应，后台执行
     const response = await fetch(
-        'https://jsbgwdooqbgq.sealosbja.site/api/transcribe-and-analyze',
+        'https://jcososnvyogo.sealosbja.site/api/transcribe-and-analyze',
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

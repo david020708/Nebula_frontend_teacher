@@ -71,7 +71,6 @@
                             <select id="locationSelect" class="duration-select" aria-label="位置选择">
                                 <option value="cn">中国</option>
                                 <option value="eu">欧洲</option>
-                                <option value="na">北美</option>
                             </select>
                         </div>
                         <button class="help-plain" id="locationHelp" aria-label="为什么选择位置？" title="选择离你位置更近的区域可以加快上传速度" style="margin-left:8px;">
@@ -186,26 +185,21 @@
             </div>
         </div>
 
-        <!-- Processing overlay (shows during analysis) -->
+        <!-- Processing overlay (shows while upload is being prepared and sent) -->
         <div class="processing-overlay" id="processingOverlay" style="display: none;">
             <div class="processing-content">
                 <div class="processing-icon">
                     <div class="spinner"></div>
                 </div>
-                <h2 id="processingTitle">正在上传音频...</h2>
+                <h2 id="processingTitle">正在停止录音...</h2>
                 <p id="processingMessage">请保持设备开启，不要关闭笔记本电脑</p>
-                <div class="processing-steps">
-                    <div class="step" id="step-transcription" style="display: none;">
-                        <div class="step-icon">⏳</div>
-                        <span class="step-text">音频转录中...</span>
+                <div class="processing-progress">
+                    <div class="processing-progress-track">
+                        <div class="processing-progress-fill" id="processingProgressFill"></div>
                     </div>
-                    <div class="step" id="step-analysis" style="display: none;">
-                        <div class="step-icon">⏳</div>
-                        <span class="step-text">分析知识点...</span>
-                    </div>
-                    <div class="step" id="step-upload">
-                        <div class="step-icon">⏳</div>
-                        <span class="step-text">正在上传音频到云端...</span>
+                    <div class="processing-progress-meta">
+                        <span id="processingProgressLabel">正在准备上传</span>
+                        <span id="processingProgressValue">10%</span>
                     </div>
                 </div>
                 <div class="processing-warning">
@@ -217,4 +211,3 @@
     </div>
 </body>
 </html>
-

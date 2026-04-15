@@ -9,8 +9,24 @@
     throw new Error('axios 未加载。请确保在页面中先引入 axios。');
   }
 
+  // Default remote API host. Allow override in packaged renderer via localStorage key "apiBaseUrl"
   // Use localhost for client access; 0.0.0.0 is not routable from the renderer
-  var BASE_URL = 'https://jsbgwdooqbgq.sealosbja.site';
+  var DEFAULT_BASE_URL = 'https://jcososnvyogo.sealosbja.site';
+  var BASE_URL = (function () {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var stored = localStorage.getItem('apiBaseUrl');
+        if (stored) {
+          // Trim and return non-empty overrides
+          var trimmed = stored.trim();
+          if (trimmed) return trimmed;
+        }
+      }
+    } catch (e) {
+      // ignore and fall back to default
+    }
+    return DEFAULT_BASE_URL;
+  })();
   var DEFAULT_TIMEOUT_MS = 15000;
 
   function getAuthToken() {
